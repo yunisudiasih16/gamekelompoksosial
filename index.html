@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socio Speedway - Prototipe</title>
+    <!-- Memuat Tailwind CSS untuk styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Pustaka Audio Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.min.js"></script>
+    <!-- Memuat Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Menggunakan font Inter sebagai default */
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden; /* Mencegah scroll */
+        }
+        
+        /* Menyembunyikan layar-layar yang tidak aktif */
+        .screen {
+            display: none;
+        }
+        
+        /* Menampilkan layar yang aktif */
+        .screen.active {
+            display: flex; /* Menggunakan flexbox untuk layout */
+        }
+        
+        /* Animasi transisi untuk pergerakan mobil */
+        .car {
+            transition: left 1.5s ease-in-out;
+            /* Ukuran mobil SVG disesuaikan */
+            width: 100px;
+            height: 50px;
+        }
+
+        /* Garis finish */
+        #finish-line {
+            position: absolute;
+            right: 10%;
+            top: 0;
+            bottom: 0;
+            width: 10px;
+            background: repeating-linear-gradient(
+                black 0px,
+                black 10px,
+                white 10px,
+                white 20px
+            );
+        }
+
+        /* Memberi highlight pada zona pemain saat menjawab */
+        .player-zone.answered {
+            opacity: 0.6;
+        }
+
+        /* Tombol jawaban yang besar, cocok untuk sentuhan */
+        .answer-btn {
+            transition: all 0.1s ease;
+        }
+        .answer-btn:active {
+            transform: scale(0.95); /* Efek tombol ditekan */
+        }
+
+        /* Styling untuk hasil jawaban */
+        .correct-answer {
+            background-color: #22c55e; /* green-500 */
+            color: white;
+            border: 4px solid #16a34a; /* green-600 */
+        }
+        .wrong-answer {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            border: 4px solid #dc2626; /* red-600 */
+        }
+    </style>
+</head>
+<body class="bg-red-900 text-white h-screen flex items-center justify-center">
+
+    <!-- Wadah utama game -->
+    <div id="game-container" class="w-full h-full max-w-7xl mx-auto p-4 md:p-8">
+
+        <!-- ===== Layar 1: Pengaturan Pemain ===== -->
+        <div id="screen-setup" class="screen active flex-col justify-center items-center h-full">
+            <h1 class="text-5xl md:text-7xl font-black text-center mb-8" style="text-shadow: 0 0 15px #4f46e5;">
+                SOCIO-SPEEDWAY
+            </h1>
+            <p class="text-xl text-gray-300 mb-12">Game Pembelajaran Sosiologi: Kelompok Sosial</p>
+            
+            <div class="w-full grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Pemain 1 -->
+                <div class="bg-gray-800 p-6 rounded-2xl shadow-lg border-2 border-red-500">
+                    <label for="player1-name" class="block text-2xl font-bold text-red-400 mb-3">Pemain 1 (Mobil Merah)</label>
+                    <input type="text" id="player1-name" placeholder="Ketik nama tim/pemain..." class="w-full p-4 rounded-lg text-lg text-gray-900">
+                </div>
+                <!-- Pemain 2 -->
+                <div class="bg-gray-800 p-6 rounded-2xl shadow-lg border-2 border-blue-500">
+                    <label for="player2-name" class="block text-2xl font-bold text-blue-400 mb-3">Pemain 2 (Mobil Biru)</label>
+                    <input type="text" id="player2-name" placeholder="Ketik nama tim/pemain..." class="w-full p-4 rounded-lg text-lg text-gray-900">
+                </div>
+                <!-- Pemain 3 -->
+                <div class="bg-gray-800 p-6 rounded-2xl shadow-lg border-2 border-green-500">
+                    <label for="player3-name" class="block text-2xl font-bold text-green-400 mb-3">Pemain 3 (Mobil Hijau)</label>
+                    <input type="text" id="player3-name" placeholder="Ketik nama tim/pemain..." class="w-full p-4 rounded-lg text-lg text-gray-900">
+                </div>
+            </div>
+            
+            <button id="start-game-btn" class="mt-16 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-3xl py-6 px-16 rounded-2xl shadow-xl transition-transform transform hover:scale-105">
+                MULAI BALAPAN!
+            </button>
+        </div>
+
+        <!-- ===== Layar 2: Balapan ===== -->
+        <div id="screen-race" class="screen flex-col justify-around h-full">
+            <h1 class="text-4xl font-bold text-center">Balapan Menuju Pit Stop Selanjutnya!</h1>
+            
+            <!-- Area Lintasan Balap -->
+            <div id="race-track" class="w-full h-3/4 bg-gray-700 rounded-2xl p-8 relative space-y-8 border-4 border-gray-600">
+                <!-- Garis Finish -->
+                <div id="finish-line"></div>
+                
+                <!-- Mobil Pemain 1 -->
+                <div id="player1-car" class="car absolute" style="left: 0%; top: 10%;">
+                    <!-- SVG Mobil Merah -->
+                    <svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-lg"><path d="M10,15 C0,20 0,30 10,35 L80,35 C90,30 90,20 80,15 L10,15 Z" fill="#ef4444"></path><path d="M15,10 L75,10 C80,10 85,15 85,20 L15,20 C15,15 10,10 15,10 Z" fill="#f87171"></path><circle cx="25" cy="35" r="5" fill="#111827"></circle><circle cx="65" cy="35" r="5" fill="#111827"></circle></svg>
+                    <span id="player1-car-label" class="absolute -top-6 left-2 text-lg font-bold">Pemain 1</span>
+                </div>
+                
+                <!-- Mobil Pemain 2 -->
+                <div id="player2-car" class="car absolute" style="left: 0%; top: 40%;">
+                    <!-- SVG Mobil Biru -->
+                    <svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-lg"><path d="M10,15 C0,20 0,30 10,35 L80,35 C90,30 90,20 80,15 L10,15 Z" fill="#3b82f6"></path><path d="M15,10 L75,10 C80,10 85,15 85,20 L15,20 C15,15 10,10 15,10 Z" fill="#60a5fa"></path><circle cx="25" cy="35" r="5" fill="#111827"></circle><circle cx="65" cy="35" r="5" fill="#111827"></circle></svg>
+                    <span id="player2-car-label" class="absolute -top-6 left-2 text-lg font-bold">Pemain 2</span>
+                </div>
+
+                <!-- Mobil Pemain 3 -->
+                <div id="player3-car" class="car absolute" style="left: 0%; top: 70%;">
+                    <!-- SVG Mobil Hijau -->
+                    <svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-lg"><path d="M10,15 C0,20 0,30 10,35 L80,35 C90,30 90,20 80,15 L10,15 Z" fill="#22c55e"></path><path d="M15,10 L75,10 C80,10 85,15 85,20 L15,20 C15,15 10,10 15,10 Z" fill="#4ade80"></path><circle cx="25" cy="35" r="5" fill="#111827"></circle><circle cx="65" cy="35" r="5" fill="#111827"></circle></svg>
+                    <span id="player3-car-label" class="absolute -top-6 left-2 text-lg font-bold">Pemain 3</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ===== Layar 3: Pit Stop Tantangan ===== -->
+        <div id="screen-pitstop" class="screen flex-col justify-center items-center h-full">
+            <h1 class="text-5xl font-black text-center mb-4">PIT STOP TANTANGAN!</h1>
+            <p class="text-xl text-yellow-300 mb-8">Jawab dengan cepat dan benar untuk mendapat *boost*!</p>
+            <h2 id="pitstop-timer" class="text-6xl font-bold mb-8">15</h2>
+            
+            <!-- Area 3 Pemain -->
+            <div id="pitstop-area" class="w-full grid grid-cols-1 md:grid-cols-3 gap-6 h-3/4">
+                <!-- Zona Pemain 1 -->
+                <div id="player1-zone" class="player-zone bg-gray-800 p-6 rounded-2xl shadow-lg border-2 border-red-500 flex flex-col justify-between">
+                    <h2 id="player1-name-display" class="text-2xl font-bold text-red-400 text-center mb-4">Pemain 1</h2>
+                    <div id="player1-question" class="text-center">
+                        <p class="text-lg mb-4">Klasifikasikan istilah ini:</p>
+                        <h3 id="player1-term" class="text-4xl font-bold p-6 bg-gray-700 rounded-lg mb-6">ISTILAH</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <button class="answer-btn text-2xl font-bold bg-blue-600 hover:bg-blue-500 p-8 rounded-lg" data-player="0" data-option="0">Opsi A</button>
+                            <button class="answer-btn text-2xl font-bold bg-green-600 hover:bg-green-500 p-8 rounded-lg" data-player="0" data-option="1">Opsi B</button>
+                        </div>
+                    </div>
+                    <p id="player1-feedback" class="text-lg text-center mt-4 h-24"></p>
+                </div>
+                <!-- Zona Pemain 2 -->
+                <div id="player2-zone" class="player-zone bg-gray-800 p-6 rounded-2xl shadow-lg border-2 border-blue-500 flex flex-col justify-between">
+                    <h2 id="player2-name-display" class="text-2xl font-bold text-blue-400 text-center mb-4">Pemain 2</h2>
+                    <div id="player2-question" class="text-center">
+                        <p class="text-lg mb-4">Klasifikasikan istilah ini:</p>
+                        <h3 id="player2-term" class="text-4xl font-bold p-6 bg-gray-700 rounded-lg mb-6">ISTILAH</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <button class="answer-btn text-2xl font-bold bg-blue-600 hover:bg-blue-500 p-8 rounded-lg" data-player="1" data-option="0">Opsi A</button>
+                            <button class="answer-btn text-2xl font-bold bg-green-600 hover:bg-green-500 p-8 rounded-lg" data-player="1" data-option="1">Opsi B</button>
+                        </div>
+                    </div>
+                    <p id="player2-feedback" class="text-lg text-center mt-4 h-24"></p>
+                </div>
+                <!-- Zona Pemain 3 -->
+                <div id="player3-zone" class="player-zone bg-gray-800 p-6 rounded-2xl shadow-lg border-2 border-green-500 flex flex-col justify-between">
+                    <h2 id="player3-name-display" class="text-2xl font-bold text-green-400 text-center mb-4">Pemain 3</h2>
+                    <div id="player3-question" class="text-center">
+                        <p class="text-lg mb-4">Klasifikasikan istilah ini:</p>
+                        <h3 id="player3-term" class="text-4xl font-bold p-6 bg-gray-700 rounded-lg mb-6">ISTILAH</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <button class="answer-btn text-2xl font-bold bg-blue-600 hover:bg-blue-500 p-8 rounded-lg" data-player="2" data-option="0">Opsi A</button>
+                            <button class="answer-btn text-2xl font-bold bg-green-600 hover:bg-green-500 p-8 rounded-lg" data-player="2" data-option="1">Opsi B</button>
+                        </div>
+                    </div>
+                    <p id="player3-feedback" class="text-lg text-center mt-4 h-24"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Layar 4: Pemenang ===== -->
+        <div id="screen-winner" class="screen flex-col justify-center items-center h-full">
+            <h1 class="text-7xl font-black text-yellow-300 mb-8">SELAMAT!</h1>
+            <h2 id="winner-name" class="text-5xl font-bold text-center mb-16">Pemain X Pemenangnya!</h2>
+            <button id="restart-game-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-3xl py-6 px-16 rounded-2xl shadow-xl transition-transform transform hover:scale-105">
+                Main Lagi
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // === KONSTANTA & VARIABEL GAME ===
+        const SCREENS = {
+            setup: document.getElementById('screen-setup'),
+            race: document.getElementById('screen-race'),
+            pitstop: document.getElementById('screen-pitstop'),
+            winner: document.getElementById('screen-winner'),
+        };
+
+        const CARS = [
+            document.getElementById('player1-car'),
+            document.getElementById('player2-car'),
+            document.getElementById('player3-car'),
+        ];
+
+        // --- TAMBAHKAN VARIABEL YANG HILANG DI SINI ---
+        const PLAYER_NAME_DISPLAYS = [
+            document.getElementById('player1-name-display'),
+            document.getElementById('player2-name-display'),
+            document.getElementById('player3-name-display'),
+        ];
+
+        const PLAYER_ZONES = [
+            document.getElementById('player1-zone'),
+            document.getElementById('player2-zone'),
+            document.getElementById('player3-zone'),
+        ];
+
+        const PLAYER_FEEDBACK = [
+            document.getElementById('player1-feedback'),
+            document.getElementById('player2-feedback'),
+            document.getElementById('player3-feedback'),
+        ];
+        // --- BATAS PENAMBAHAN ---
+
+        // Bank Soal (Disesuaikan menjadi 10 pertanyaan)
+        const QUESTION_BANK = [
+            { term: 'Keluarga', options: ['Primer', 'Sekunder'], answer: 'Primer', explanation: 'Keluarga adalah kelompok Primer karena hubungannya erat & personal.' },
+            { term: 'Perusahaan PT. Maju Jaya', options: ['Primer', 'Sekunder'], answer: 'Sekunder', explanation: 'Perusahaan adalah kelompok Sekunder, didasari kepentingan.' },
+            { term: 'Desa Adat', options: ['Paguyuban', 'Patembayan'], answer: 'Paguyuban', explanation: 'Desa Adat adalah Paguyuban (Gemeinschaft) karena ikatan batin & tradisi.' },
+            { term: 'Partai Politik', options: ['Paguyuban', 'Patembayan'], answer: 'Patembayan', explanation: 'Partai politik adalah Patembayan (Gesellschaft) karena didasari kepentingan bersama.' },
+            { term: 'TNI (Tentara)', options: ['Formal', 'Informal'], answer: 'Formal', explanation: 'TNI adalah kelompok Formal dengan aturan yang tegas dan struktur jelas.' },
+            { term: 'Kelompok Arisan Ibu RT', options: ['Formal', 'Informal'], answer: 'Informal', explanation: 'Kelompok Arisan adalah Informal karena tidak punya struktur resmi.' },
+            { term: 'Tim Futsal Sekolahmu', options: ['In-Group', 'Out-Group'], answer: 'In-Group', explanation: 'Bagi kamu, tim sekolahmu adalah In-Group (kelompok kita).' },
+            { term: 'Fans klub bola rival', options: ['In-Group', 'Out-Group'], answer: 'Out-Group', explanation: 'Bagi seorang fans, fans klub rival adalah Out-Group (kelompok mereka).' },
+            { term: 'Penonton Konser', options: ['Kerumunan', 'Publik'], answer: 'Kerumunan', explanation: 'Penonton konser adalah Kerumunan (Crowd) yang berkumpul secara fisik.' },
+            { term: 'Masyarakat Kota', options: ['Solidaritas Mekanik', 'Solidaritas Organik'], answer: 'Solidaritas Organik', explanation: 'Masyarakat kota (kompleks) memiliki Solidaritas Organik (perbedaan/spesialisasi).' },
+        ];
+
+        let players = [
+            { id: 0, name: 'Pemain 1', position: 0, color: 'red-500' },
+            { id: 1, name: 'Pemain 2', position: 0, color: 'blue-500' },
+            { id: 2, name: 'Pemain 3', position: 0, color: 'green-500' },
+        ];
+
+        let currentCheckpoint = 0;
+        const TOTAL_CHECKPOINTS = 5; // Total 5 putaran/pitstop
+        let pitstopAnswers = [null, null, null]; // Menyimpan jawaban: { correct: boolean, time: number }
+        let currentQuestions = [];
+        let pitstopTimerInterval;
+        let timer = 15;
+
+        // === Variabel untuk Audio ===
+        let isMusicInitialized = false;
+        let synth;
+        let musicLoop;
+        let melodyStep = 0;
+
+
+        // === FUNGSI GAME ===
+
+        // Fungsi untuk berpindah layar
+        function showScreen(screenId) {
+            Object.values(SCREENS).forEach(screen => {
+                screen.classList.remove('active');
+            });
+            SCREENS[screenId].classList.add('active');
+        }
+
+        // 1. Memulai Game (dari layar setup)
+        async function startGame() { // <-- UBAH: Tambahkan 'async'
+            // Memulai audio saat game di-klik (Hanya sekali)
+            await initAudio(); // <-- UBAH: Tambahkan 'await' untuk menunggu izin audio
+
+            // Ambil nama pemain
+            players[0].name = document.getElementById('player1-name').value || 'Pemain 1';
+            players[1].name = document.getElementById('player2-name').value || 'Pemain 2';
+            players[2].name = document.getElementById('player3-name').value || 'Pemain 3';
+
+            // Set label nama di mobil
+            CARS[0].querySelector('span').textContent = players[0].name;
+            CARS[1].querySelector('span').textContent = players[1].name;
+            CARS[2].querySelector('span').textContent = players[2].name;
+
+            // Set nama di zona pitstop
+            PLAYER_NAME_DISPLAYS.forEach((display, index) => {
+                display.textContent = players[index].name;
+            });
+            
+            // Reset posisi
+            currentCheckpoint = 0;
+            players.forEach(p => p.position = 0);
+            updateCarPositions();
+
+            // Mulai balapan pertama
+            startRacePhase();
+        }
+
+        // 2. Fase Balapan (Mobil bergerak otomatis sedikit)
+        function startRacePhase() {
+            console.log(`Mulai Fase Balap (Checkpoint ${currentCheckpoint + 1})`);
+            showScreen('race');
+            
+            // Beri sedikit gerakan acak untuk ilusi balapan
+            players.forEach(player => {
+                if (player.position < 90) { // Jangan sampai melewati garis finish dulu
+                     player.position += Math.random() * 2; // Gerakan kecil
+                }
+            });
+            updateCarPositions();
+
+            // Pindah ke Pit Stop setelah 3 detik
+            setTimeout(startPitstopPhase, 3000);
+        }
+
+        // 3. Fase Pit Stop (Menampilkan tantangan)
+        function startPitstopPhase() {
+            console.log("Mulai Fase Pit Stop");
+            showScreen('pitstop');
+            
+            // Reset status jawaban
+            pitstopAnswers = [null, null, null];
+            currentQuestions = [];
+
+            // Acak bank soal untuk mengambil 3 soal unik
+            let shuffledBank = [...QUESTION_BANK].sort(() => 0.5 - Math.random());
+            currentQuestions = shuffledBank.slice(0, 3);
+            
+            // Reset timer
+            timer = 15;
+            document.getElementById('pitstop-timer').textContent = timer;
+            
+            // Tampilkan soal untuk setiap pemain
+            PLAYER_ZONES.forEach((zone, index) => {
+                const q = currentQuestions[index];
+                zone.classList.remove('answered');
+                zone.querySelector(`#player${index+1}-term`).textContent = q.term;
+                
+                const buttons = zone.querySelectorAll('.answer-btn');
+                buttons[0].textContent = q.options[0];
+                buttons[0].dataset.answer = q.options[0]; // Simpan jawaban di data attribute
+                buttons[0].disabled = false;
+                buttons[0].classList.remove('correct-answer', 'wrong-answer');
+
+                buttons[1].textContent = q.options[1];
+                buttons[1].dataset.answer = q.options[1]; // Simpan jawaban di data attribute
+                buttons[1].disabled = false;
+                buttons[1].classList.remove('correct-answer', 'wrong-answer');
+
+                PLAYER_FEEDBACK[index].textContent = '';
+            });
+
+            // Mulai timer
+            clearInterval(pitstopTimerInterval); // Hentikan timer sebelumnya (jika ada)
+            pitstopTimerInterval = setInterval(() => {
+                timer--;
+                document.getElementById('pitstop-timer').textContent = timer;
+                if (timer <= 0) {
+                    clearInterval(pitstopTimerInterval);
+                    endPitstopPhase(); // Waktu habis
+                }
+            }, 1000);
+        }
+
+        // 4. Saat Pemain Menjawab
+        function handleAnswer(playerIndex, selectedOption, buttonElement) {
+            // Hanya izinkan menjawab sekali
+            if (pitstopAnswers[playerIndex] !== null) {
+                return;
+            }
+
+            const question = currentQuestions[playerIndex];
+            const correct = (selectedOption === question.answer);
+            
+            // Catat jawaban
+            pitstopAnswers[playerIndex] = {
+                correct: correct,
+                time: Date.now() // Catat waktu untuk menentukan siapa yang tercepat
+            };
+
+            // Beri feedback visual langsung di tombol
+            const buttons = PLAYER_ZONES[playerIndex].querySelectorAll('.answer-btn');
+            if (correct) {
+                buttonElement.classList.add('correct-answer');
+            } else {
+                buttonElement.classList.add('wrong-answer');
+                // Tunjukkan jawaban yang benar
+                const correctButton = (buttons[0].dataset.answer === question.answer) ? buttons[0] : buttons[1];
+                correctButton.classList.add('correct-answer');
+            }
+
+            // Matikan tombol & tandai sudah menjawab
+            buttons.forEach(btn => btn.disabled = true);
+            PLAYER_ZONES[playerIndex].classList.add('answered');
+
+            // Cek apakah semua sudah menjawab
+            if (pitstopAnswers.every(answer => answer !== null)) {
+                clearInterval(pitstopTimerInterval); // Hentikan timer
+                setTimeout(endPitstopPhase, 1500); // Tunggu sebentar sebelum lanjut
+            }
+        }
+        
+        // 5. Mengakhiri Pit Stop & Menghitung Boost
+        function endPitstopPhase() {
+            clearInterval(pitstopTimerInterval); // Pastikan timer berhenti
+            console.log("Selesai Pit Stop, menghitung boost...");
+
+            let boosts = [0, 0, 0];
+            let fastestTime = Infinity;
+            let fastestPlayer = -1;
+
+            // Cek siapa yang tercepat DAN benar
+            pitstopAnswers.forEach((answer, index) => {
+                if (answer && answer.correct && answer.time < fastestTime) {
+                    fastestTime = answer.time;
+                    fastestPlayer = index;
+                }
+            });
+
+            // Berikan Boost
+            pitstopAnswers.forEach((answer, index) => {
+                const question = currentQuestions[index];
+                
+                // Jika tidak menjawab (waktu habis)
+                if (answer === null) {
+                    boosts[index] = 0;
+                    PLAYER_FEEDBACK[index].innerHTML = `Waktu Habis! Jawaban: <br/><strong>${question.answer}</strong>`;
+                    PLAYER_ZONES[index].classList.add('answered');
+                    PLAYER_ZONES[index].querySelectorAll('.answer-btn').forEach(btn => {
+                         if (btn.dataset.answer === question.answer) btn.classList.add('correct-answer');
+                    });
+                    return;
+                }
+
+                // Jika menjawab
+                if (answer.correct) {
+                    if (index === fastestPlayer) {
+                        boosts[index] = 20; // Super Boost (20% lintasan)
+                        PLAYER_FEEDBACK[index].innerHTML = `BENAR & TERCEPAT! <br/><strong>+20 Boost!</strong>`;
+                    } else {
+                        boosts[index] = 10; // Boost Normal (10% lintasan)
+                        PLAYER_FEEDBACK[index].innerHTML = `BENAR! <br/><strong>+10 Boost!</strong>`;
+                    }
+                } else {
+                    boosts[index] = 0; // Salah, tidak ada boost
+                    PLAYER_FEEDBACK[index].innerHTML = `SALAH! Jawaban: <br/><strong>${question.answer}</strong>. <br/><small>${question.explanation}</small>`;
+                }
+            });
+
+            // Terapkan boost ke posisi pemain
+            players.forEach((player, index) => {
+                player.position += boosts[index];
+                if (player.position > 100) player.position = 100; // Batasi di 100%
+            });
+
+            // Tunggu 5 detik untuk membaca feedback
+            setTimeout(applyBoostPhase, 5000);
+        }
+
+        // 6. Fase Terapkan Boost (Kembali ke balapan)
+        function applyBoostPhase() {
+            console.log("Menerapkan Boost...");
+            showScreen('race');
+            updateCarPositions();
+            currentCheckpoint++;
+
+            // Cek pemenang
+            const winner = players.find(p => p.position >= 90); // 90% sudah dianggap finish
+            if (winner) {
+                setTimeout(() => showWinner(winner), 2000); // Tampilkan pemenang setelah 2 detik
+            } else if (currentCheckpoint >= TOTAL_CHECKPOINTS) {
+                // Jika checkpoint habis, pemenang adalah yang paling depan
+                const leadingPlayer = [...players].sort((a, b) => b.position - a.position)[0];
+                setTimeout(() => showWinner(leadingPlayer), 2000);
+            } else {
+                // Lanjut ke balapan berikutnya
+                setTimeout(startRacePhase, 3000); // Tunggu 3 detik sebelum balapan lagi
+            }
+        }
+
+        // 7. Perbarui Posisi Mobil di UI
+        function updateCarPositions() {
+            CARS.forEach((car, index) => {
+                // Posisi 90% adalah garis finish (karena lebar mobil 10%)
+                let displayPosition = players[index].position > 90 ? 90 : players[index].position;
+                car.style.left = `${displayPosition}%`;
+            });
+        }
+        
+        // 8. Tampilkan Pemenang
+        function showWinner(winner) {
+            console.log(`Pemenangnya adalah ${winner.name}`);
+            document.getElementById('winner-name').textContent = `${winner.name} adalah Pemenangnya!`;
+            showScreen('winner');
+
+            // Hentikan musik saat ada pemenang
+            if (musicLoop) {
+                musicLoop.stop(0);
+                Tone.Transport.stop();
+                isMusicInitialized = false; // Izinkan musik dimulai lagi jika 'Main Lagi'
+                melodyStep = 0; // Reset melodi
+            }
+        }
+
+        // 9. Reset Game
+        function resetGame() {
+            players.forEach(p => p.position = 0);
+            currentCheckpoint = 0;
+            updateCarPositions();
+            showScreen('setup');
+
+            // TAMBAHKAN: Hentikan musik jika sedang berjalan saat reset
+            if (isMusicInitialized && musicLoop) {
+                musicLoop.stop(0);
+                Tone.Transport.stop();
+                isMusicInitialized = false;
+                melodyStep = 0;
+            }
+        }
+
+
+        // === EVENT LISTENERS ===
+        
+        // Tombol Mulai Game
+        document.getElementById('start-game-btn').addEventListener('click', startGame);
+        
+        // Tombol Main Lagi
+        document.getElementById('restart-game-btn').addEventListener('click', resetGame);
+
+        // Tombol Jawaban di Pit Stop
+        document.getElementById('pitstop-area').addEventListener('click', function(e) {
+            // Cek apakah yang diklik adalah tombol jawaban
+            if (e.target.classList.contains('answer-btn')) {
+                const playerIndex = parseInt(e.target.dataset.player, 10);
+                const selectedOption = e.target.dataset.answer;
+                handleAnswer(playerIndex, selectedOption, e.target);
+            }
+        });
+
+        // === FUNGSI AUDIO ===
+
+        // Fungsi untuk memulai musik latar (setelah AudioContext diizinkan)
+        function startBackgroundMusic() {
+            if (isMusicInitialized) return;
+            try {
+                // Hentikan loop lama jika ada (untuk mencegah dobel)
+                if (musicLoop) {
+                    musicLoop.stop(0);
+                    musicLoop.dispose();
+                }
+                if (synth) {
+                    synth.dispose();
+                }
+                melodyStep = 0; // Reset langkah melodi
+
+                // --- Definisi Instrumen ---
+
+                // Melodi (lead) - Pulse wave untuk suara retro
+                synth = new Tone.Synth({
+                    oscillator: { type: 'pulse', width: 0.3 },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.2 }
+                }).toDestination();
+                synth.volume.value = -15; // Volume melodi
+
+                // Bass - Sawtooth wave untuk bass yang 'gemuk'
+                const bass = new Tone.MonoSynth({
+                    oscillator: { type: 'fatsawtooth', count: 3 },
+                    envelope: { attack: 0.01, decay: 0.3, sustain: 0.2, release: 0.5 }
+                }).toDestination();
+                bass.volume.value = -18; // Volume bass
+
+                // Drum: Kick
+                const kick = new Tone.MembraneSynth().toDestination();
+                kick.volume.value = -8; // Kick lebih kencang
+
+                // Drum: Snare
+                const snare = new Tone.NoiseSynth({
+                    noise: { type: 'white' },
+                    envelope: { attack: 0.005, decay: 0.15, sustain: 0 }
+                }).toDestination();
+                snare.volume.value = -14;
+
+                // --- Pola Musik (Sequencer) ---
+                
+                Tone.Transport.bpm.value = 130; // Percepat tempo
+
+                // Pola untuk 1 measure (16 langkah, not 16n)
+                const melodyPattern = ['C4', null, 'E4', 'G4', 'E4', null, 'D4', null, 'F#4', null, 'A4', 'G4', 'F#4', null, 'D4', null];
+                const bassPattern   = ['C2', null, null, null, null, null, null, null, 'D2', null, null, null, null, null, null, null];
+                
+                // Buat loop utama yang berjalan setiap not 16n (seperti sequencer)
+                musicLoop = new Tone.Loop(time => {
+                    let step = melodyStep % 16;
+
+                    // 1. Mainkan Melodi
+                    let melodyNote = melodyPattern[step];
+                    if (melodyNote) {
+                        synth.triggerAttackRelease(melodyNote, '16n', time);
+                    }
+
+                    // 2. Mainkan Bass
+                    let bassNote = bassPattern[step];
+                    if (bassNote) {
+                        bass.triggerAttackRelease(bassNote, '4n', time);
+                    }
+
+                    // 3. Mainkan Drum
+                    if (step % 4 === 0) { 
+                        // Kick di setiap ketukan (1, 2, 3, 4)
+                        kick.triggerAttackRelease('C1', '8n', time);
+                    }
+                    if (step % 8 === 4) { 
+                        // Snare di ketukan 2 dan 4
+                        snare.triggerAttackRelease('16n', time);
+                    }
+
+                    melodyStep++;
+                }, '16n'); // Interval loop: setiap not ke-16
+
+                // Mulai transport Tone.js dan loop-nya
+                Tone.Transport.start();
+                musicLoop.start(0);
+                
+                isMusicInitialized = true;
+            } catch (e) {
+                console.error("Tone.js gagal dimulai", e);
+            }
+        }
+
+        // Fungsi untuk menginisiasi AudioContext (perlu interaksi pengguna)
+        async function initAudio() {
+            if (isMusicInitialized) return;
+            
+            // Tambahkan try...catch untuk menangani error saat memulai audio
+            try {
+                // Cek apakah Tone.js sudah dimuat
+                if (typeof Tone === 'undefined') {
+                    console.error("Tone.js gagal dimuat. Musik tidak akan bermain.");
+                    return;
+                }
+                
+                // Menunggu izin audio dari browser
+                await Tone.start();
+                console.log("Audio Context Dimulai");
+                
+                // Setelah diizinkan, mainkan musik
+                startBackgroundMusic();
+            
+            } catch (e) {
+                console.error("Gagal menginisiasi Audio Context:", e);
+                // Ini bisa terjadi jika browser memblokir audio
+            }
+        }
+
+
+        // Inisialisasi
+        showScreen('setup'); // Mulai dari layar setup
+    </script>
+</body>
+</html>
